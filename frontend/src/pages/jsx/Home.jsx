@@ -31,7 +31,6 @@ function Home() {
     const [novidades, setNovidades] = useState([]);
     const [agendas, setAgendas] = useState([]);
 
-    const destaquesRef = useRef(null);
     const novidadesRef = useRef(null);
     const livrosEncontrados = destaques.filter((livro) =>
         [
@@ -77,20 +76,45 @@ function Home() {
 
 
     useEffect(() => {
-        fetch("http://localhost:3000/livros")
-            .then(res => res.json())
-            .then(data => {
-            // Adapte conforme sua API retorna os dados
-            setDestaques(data);   // ou data.destaques, dependendo da resposta
-            });
+        async function carregarLivros() {
+            try {
+                const resposta = await fetch("http://localhost:3000/livros");
+                if (!resposta.ok) {
+                    throw new Error(`Falha ao carregar livros: HTTP ${resposta.status}`);
+                }
 
-        fetch("http://localhost:3000/livros")
-            .then(res => res.json())
-            .then(data => setNovidades(data.toReversed().slice(0, 7)));
+                const data = await resposta.json();
+                if (!Array.isArray(data)) {
+                    throw new TypeError("A API de livros não retornou uma lista.");
+                }
 
-        fetch("http://localhost:3000/agendas")
-            .then(res => res.json())
-            .then(setAgendas);
+                setDestaques(data);
+                setNovidades([...data].reverse().slice(0, 7));
+            } catch (error) {
+                console.error("Erro ao carregar livros da página inicial:", error);
+            }
+        }
+
+        async function carregarAgendas() {
+            try {
+                const resposta = await fetch("http://localhost:3000/agendas");
+                if (!resposta.ok) {
+                    throw new Error(`Falha ao carregar agendas: HTTP ${resposta.status}`);
+                }
+
+                const data = await resposta.json();
+                if (!Array.isArray(data)) {
+                    throw new TypeError("A API de agendas não retornou uma lista.");
+                }
+
+                setAgendas(data);
+            } catch (error) {
+                console.error("Erro ao carregar agendas da página inicial:", error);
+            }
+        }
+
+        carregarLivros();
+        carregarAgendas();
     }, []);
 
     return (

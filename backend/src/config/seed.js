@@ -482,7 +482,10 @@ async function seedDatabase() {
         console.log('Tabelas sincronizadas e banco populado com sucesso!');
     } catch (error) {
         console.error('Erro ao popular o banco:', error);
+        process.exitCode = 1;
+    } finally {
+        await sequelize.close();
     }
 }
 
-seedDatabase();
+await seedDatabase();
