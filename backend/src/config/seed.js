@@ -7,6 +7,8 @@ import Exemplar from "../models/Exemplar.js";
 import Desejo from "../models/Desejo.js";
 import Emprestimo from "../models/Emprestimo.js";
 import Progresso from "../models/Progresso.js";
+import Favorito from "../models/Favorito.js";
+import Entrega from "../models/Entrega.js";
 import bcrypt from "bcrypt";
 
 async function seedDatabase() {
@@ -480,7 +482,10 @@ async function seedDatabase() {
         console.log('Tabelas sincronizadas e banco populado com sucesso!');
     } catch (error) {
         console.error('Erro ao popular o banco:', error);
+        process.exitCode = 1;
+    } finally {
+        await sequelize.close();
     }
 }
 
-seedDatabase();
+await seedDatabase();
