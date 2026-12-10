@@ -16,7 +16,7 @@ import BookCarousel from "../../components/jsx/BookCarrossel";
 import AddReadingModal from "../../components/jsx/AddReadingModal";
 import EditProgressDialog from "../../components/jsx/EditProgressDialog";
 import Footer from "../../components/jsx/Footer";
-import { isAuthenticated, getUsuario } from "../../utils/auth";
+import { isAuthenticated, getToken, getUsuario } from "../../utils/auth";
 import { useNavigate } from "react-router-dom";
 
 import Header from "../../components/jsx/Header";
@@ -190,8 +190,14 @@ export default function Dashboard() {
 
     useEffect(() => {
         const userId = getUserId();
+        const token = getToken();
         if (!userId) {
             setErroGeneros("Usuário não identificado.");
+            setCarregandoGraficos((atual) => ({ ...atual, generos: false }));
+            return;
+        }
+        if (!token) {
+            setErroGeneros("Faça login novamente para visualizar os gêneros.");
             setCarregandoGraficos((atual) => ({ ...atual, generos: false }));
             return;
         }
@@ -199,7 +205,9 @@ export default function Dashboard() {
         setErroGeneros(null);
         setCarregandoGraficos((atual) => ({ ...atual, generos: true }));
 
-        fetch(`http://localhost:3000/usuarios/generos?user_id=${userId}`)
+        fetch(`http://localhost:3000/usuarios/generos?user_id=${userId}`, {
+            headers: { Authorization: `Bearer ${token}` },
+        })
             .then((res) => {
                 if (!res.ok) {
                     throw new Error(
@@ -216,8 +224,8 @@ export default function Dashboard() {
                         (item) =>
                             !item ||
                             typeof item.genero !== "string" ||
-                            typeof item.quantidade !== "number" ||
-                            !Number.isFinite(item.quantidade)
+                            typeof item.livros !== "number" ||
+                            !Number.isFinite(item.livros)
                     )
                 ) {
                     throw new Error("Formato inválido ao buscar gêneros.");
@@ -227,7 +235,7 @@ export default function Dashboard() {
                     data.map((item, index) => ({
                         id: index,
                         label: item.genero,
-                        value: item.quantidade,
+                        value: item.livros,
                     }))
                 );
             })

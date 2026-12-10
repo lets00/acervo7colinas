@@ -28,6 +28,13 @@ const theme = createTheme({
   },
 });
 
+const tiposAcesso = {
+  admin: "Administrador",
+  funcionario: "Funcionário",
+  entregador: "Entregador",
+  usuario: "Usuário",
+};
+
 export default function Login() {
   const [email, setEmail]               = useState('');
   const [senha, setSenha]               = useState('');
@@ -52,6 +59,11 @@ export default function Login() {
 
   const handleLogin = async (e) => {
     e.preventDefault();
+    if (!tipoAcesso) {
+      setErro('Selecione o tipo de acesso da sua conta.');
+      return;
+    }
+
     setLoading(true);
     setErro('');
 
@@ -78,6 +90,11 @@ export default function Login() {
       const tipo = data.tipo || data.usuario?.tipo;
       if (!data.token || !data.usuario || !tipo) {
         setErro('Não foi possível concluir o login: resposta inválida do servidor.');
+        return;
+      }
+
+      if (tipoAcesso !== tipo) {
+        setErro('O tipo de acesso selecionado não corresponde à conta deste email.');
         return;
       }
 
@@ -179,7 +196,7 @@ export default function Login() {
               </Box>
 
               <Box>
-                <FormControl component="fieldset">
+                <FormControl component="fieldset" required>
                     <FormLabel component="legend" id="tipo-acesso-label">Tipo de acesso</FormLabel>
                       <RadioGroup
                         row
@@ -188,10 +205,9 @@ export default function Login() {
                         value={tipoAcesso}
                         onChange={(e) => setTipoAcesso(e.target.value)}
                       >
-                        <FormControlLabel value="Administrador" control={<Radio required />} label="Administrador" />
-                        <FormControlLabel value="Funcionário" control={<Radio required />} label="Funcionário" />
-                         <FormControlLabel value="Entregador" control={<Radio required />} label="Entregador" />
-                        <FormControlLabel value="usuario" control={<Radio required />} label="Usuário" />
+                        {Object.entries(tiposAcesso).map(([tipo, label]) => (
+                          <FormControlLabel key={tipo} value={tipo} control={<Radio required />} label={label} />
+                        ))}
 
                       </RadioGroup>
                 </FormControl>
