@@ -62,9 +62,11 @@ export default function Header() {
     return () => window.removeEventListener("usuario-atualizado", atualizarUsuario);
   }, []);
 
-  const isAdmin =
-    usuario?.cargo?.toLowerCase() === "administrador";
-  const podeGerenciarEntregas = ["admin", "funcionario"].includes(usuario?.tipo);
+  const tipoUsuario = usuario?.tipo;
+  const isAdmin = tipoUsuario === "admin";
+  const podeSolicitarEmprestimo = tipoUsuario === "usuario";
+  const podeGerenciarEntregas = ["admin", "funcionario"].includes(tipoUsuario);
+  const podeAcessarDashboard = tipoUsuario === "usuario";
 
   const [anchorMenu, setAnchorMenu] = useState(null);
 
@@ -177,20 +179,22 @@ export default function Header() {
 
             {token ? (
               <>
-                <Tooltip title="Minha solicitação de empréstimo">
-                  <IconButton
-                    onClick={() => navigate("/solicitacao-emprestimo")}
-                    sx={{ p: 0.5 }}
-                  >
-                    <Badge badgeContent={quantidadeEmprestimo} color="error" max={99}>
-                      <img
-                        src={iconEmprestimo}
-                        alt="Solicitação de empréstimo"
-                        className="header-emprestimo-icon"
-                      />
-                    </Badge>
-                  </IconButton>
-                </Tooltip>
+                {podeSolicitarEmprestimo && (
+                  <Tooltip title="Minha solicitação de empréstimo">
+                    <IconButton
+                      onClick={() => navigate("/solicitacao-emprestimo")}
+                      sx={{ p: 0.5 }}
+                    >
+                      <Badge badgeContent={quantidadeEmprestimo} color="error" max={99}>
+                        <img
+                          src={iconEmprestimo}
+                          alt="Solicitação de empréstimo"
+                          className="header-emprestimo-icon"
+                        />
+                      </Badge>
+                    </IconButton>
+                  </Tooltip>
+                )}
 
                 <Tooltip title={usuario?.nomeCompleto || usuario?.email || "Perfil"}>
                   <IconButton
@@ -233,14 +237,16 @@ export default function Header() {
                     Meu Perfil
                   </MenuItem>
 
-                  <MenuItem
-                    onClick={() => {
-                      navigate("/meus-emprestimos");
-                      fecharMenuHamburguer();
-                    }}
-                  >
-                    Meus Empréstimos
-                  </MenuItem>
+                  {podeSolicitarEmprestimo && (
+                    <MenuItem
+                      onClick={() => {
+                        navigate("/meus-emprestimos");
+                        fecharMenuHamburguer();
+                      }}
+                    >
+                      Meus Empréstimos
+                    </MenuItem>
+                  )}
                   {podeGerenciarEntregas && (
                     <MenuItem
                       onClick={() => {
@@ -319,7 +325,7 @@ export default function Header() {
                     </>
                   )}
 
-                  {!isAdmin && (
+                  {podeAcessarDashboard && (
                     <MenuItem
                       onClick={() => {
                         navigate("/dashboard");

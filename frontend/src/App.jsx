@@ -59,8 +59,8 @@ function App() {
 
             {/* 👤 Rotas do Usuário (e superiores) */}
 
-            <Route path="/meus-emprestimos" element={<ProtectedRoute allowedRoles={['usuario', 'admin', 'funcionario']}><MeusEmprestimos /></ProtectedRoute>} />
-            <Route path="/dashboard" element={<ProtectedRoute allowedRoles={['usuario', 'admin', 'funcionario', 'entregador']}><Dashboard /></ProtectedRoute>} />
+            <Route path="/meus-emprestimos" element={<ProtectedRoute allowedRoles={['usuario']}><MeusEmprestimos /></ProtectedRoute>} />
+            <Route path="/dashboard" element={<ProtectedRoute allowedRoles={['usuario']}><Dashboard /></ProtectedRoute>} />
             <Route path="/entregas" element={<ProtectedRoute allowedRoles={['admin', 'funcionario']}><GerenciamentoEntregas /></ProtectedRoute>} />
 
             {/* 🔧 Rotas de Funcionário/Admin */}
