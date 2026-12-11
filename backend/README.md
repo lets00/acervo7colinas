@@ -21,6 +21,11 @@ Backend do sistema Acervo 7 Colinas, desenvolvido com Node.js, Express, Sequeliz
 npm install
 ```
 
+Copie `.env.example` para `.env` e preencha `JWT_SECRET`, `DB_PASSWORD` e
+`SEED_PASSWORD`. Use uma chave JWT aleatória e não compartilhe o `.env`.
+Para um banco já existente, `DB_PASSWORD` deve corresponder à senha atual do
+usuário PostgreSQL; mudar apenas o `.env` não altera a senha do banco.
+
 ### 2. Subir o banco com Docker (abra docker desktop)
 
 ```bash
@@ -52,11 +57,11 @@ http://localhost:3000
 Criar uma nova conexão PostgreSQL com os dados:
 
 ```text
-Host: localhost
-Port: 5434
-Database: acervo7colinas
-User: postgres
-Password: postgres123
+Host: valor de DB_HOST no .env
+Port: valor de DB_PORT no .env
+Database: valor de DB_NAME no .env
+User: valor de DB_USER no .env
+Password: valor de DB_PASSWORD no .env
 ```
 
 ## Modelo do banco de dados
@@ -190,7 +195,7 @@ O sistema possui autenticação com bcrypt e JWT.
 Usuário de teste criado pelo seed:
 
 Email: usuario@acervo7colinas.com.br  
-Senha: 123456
+Senha: valor de `SEED_PASSWORD` usado ao criar a conta.
 
 Rota:
 
@@ -200,7 +205,7 @@ Body:
 
 {
   "email": "usuario@acervo7colinas.com.br",
-  "senha": "123456"
+  "senha": "valor_configurado_no_seed"
 }
 
 Retorno esperado:

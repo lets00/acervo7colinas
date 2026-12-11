@@ -32,7 +32,7 @@ export async function perfil(req, res) {
 
     let sessao;
     try {
-        sessao = jwt.verify(token[1], process.env.JWT_SECRET || 'segredo');
+        sessao = jwt.verify(token[1], process.env.JWT_SECRET);
     } catch {
         return res.status(401).json({ mensagem: 'Sessão expirada. Faça login novamente.' });
     }
@@ -101,7 +101,7 @@ export async function login(req, res) {
                 email: usuario.email,
                 tipo: tipo
             },
-            process.env.JWT_SECRET || "segredo", // fallback to avoid crash if env is missing
+            process.env.JWT_SECRET,
             { expiresIn: "1h" }
         );
 

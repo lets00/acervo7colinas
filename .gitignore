@@ -1,2 +1,7 @@
 .spec
 text.tex
+
+# Arquivos de ambiente podem conter credenciais locais.
+.env
+.env.*
+!.env.example

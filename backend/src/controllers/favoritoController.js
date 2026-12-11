@@ -20,7 +20,7 @@ export async function listarFavoritos(req, res) {
     try {
         dadosToken = jwt.verify(
             token,
-            process.env.JWT_SECRET || 'segredo'
+            process.env.JWT_SECRET
         );
     } catch (error) {
         return res.status(401).json({
@@ -76,7 +76,7 @@ export async function adicionarFavorito(req, res) {
     try {
         dadosToken = jwt.verify(
             token,
-            process.env.JWT_SECRET || 'segredo'
+            process.env.JWT_SECRET
         );
     } catch (error) {
         return res.status(401).json({
@@ -150,7 +150,7 @@ export async function removerFavorito(req, res) {
     try {
         dadosToken = jwt.verify(
             token,
-            process.env.JWT_SECRET || 'segredo'
+            process.env.JWT_SECRET
         );
     } catch (error) {
         return res.status(401).json({

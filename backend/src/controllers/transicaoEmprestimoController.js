@@ -38,7 +38,7 @@ export async function cancelarEmprestimo(req, res) {
     if (!authorization?.startsWith('Bearer ')) return res.status(401).json({ mensagem: 'Token não informado.' });
     let usuario;
     try {
-        usuario = jwt.verify(authorization.slice(7), process.env.JWT_SECRET || 'segredo');
+        usuario = jwt.verify(authorization.slice(7), process.env.JWT_SECRET);
     } catch {
         return res.status(401).json({ mensagem: 'Token inválido ou expirado.' });
     }

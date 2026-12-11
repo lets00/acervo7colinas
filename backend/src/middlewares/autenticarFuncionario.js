@@ -14,7 +14,7 @@ export function autenticarFuncionario(req, res, next) {
     try {
         const dadosToken = jwt.verify(
             token,
-            process.env.JWT_SECRET || 'segredo'
+            process.env.JWT_SECRET
         );
 
         if (!['funcionario', 'admin'].includes(dadosToken.tipo)) {

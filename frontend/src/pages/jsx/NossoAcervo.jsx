@@ -1,3 +1,4 @@
+import { API_BASE_URL } from "../../services/apiUrl.js";
 
 import React, { useState, useEffect } from "react";
 import Header from "../../components/jsx/Header.jsx";
@@ -102,7 +103,7 @@ function NossoAcervo() {
 
     
     useEffect(() => {
-        fetch("http://localhost:3000/livros")
+        fetch(`${API_BASE_URL}/livros`)
             .then((res) => {
                 if (!res.ok) {
                     throw new Error("Erro ao buscar os livros");

@@ -1,3 +1,4 @@
+import { API_BASE_URL } from "../../services/apiUrl.js";
 import PageContent from "../../components/jsx/PageContent";
 import { useParams, useNavigate } from "react-router-dom";
 import { useRef, useState, useEffect } from "react";
@@ -112,7 +113,7 @@ function InformacaoLivro() {
     };
 
     useEffect(() => {
-        fetch(`http://localhost:3000/livros/${id}`)
+        fetch(`${API_BASE_URL}/livros/${id}`)
             .then(res => {
                 if (!res.ok) {
                     throw new Error("Livro não encontrado");
@@ -125,17 +126,17 @@ function InformacaoLivro() {
                 setLivro(null);
             });
 
-        fetch(`http://localhost:3000/livros/${id}/exemplares`)
+        fetch(`${API_BASE_URL}/livros/${id}/exemplares`)
             .then(res => res.json())
             .then(data => setExemplares(data))
             .catch(() => setExemplares([]));
 
-        fetch(`http://localhost:3000/livros/${id}/avaliacoes`)
+        fetch(`${API_BASE_URL}/livros/${id}/avaliacoes`)
             .then(res => res.json())
             .then(data => setAvaliacoes(Array.isArray(data) ? data : []))
             .catch(() => setAvaliacoes([]));
 
-        fetch(`http://localhost:3000/livros`)
+        fetch(`${API_BASE_URL}/livros`)
             .then(res => res.json())
             .then(data => setRelacionados(data))
             .catch(() => setRelacionados([]));
@@ -172,7 +173,7 @@ function InformacaoLivro() {
 
                     <div className="livro-capa-container">
                         <img
-                            src={livro.img ? `http://localhost:3000${livro.img}` : ""}
+                            src={livro.img ? `${API_BASE_URL}${livro.img}` : ""}
                             alt={livro.titulo}
                             className="livro-capa"
                         />

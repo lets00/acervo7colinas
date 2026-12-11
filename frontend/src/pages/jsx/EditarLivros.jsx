@@ -1,3 +1,4 @@
+import { API_BASE_URL } from "../../services/apiUrl.js";
 import React, { useState, useEffect } from "react";
 import {
   Box,
@@ -23,7 +24,7 @@ import "dayjs/locale/pt-br";
 import Header from "../../components/jsx/Header.jsx";
 import "../css/EditarLivros.css";
 
-const API_URL = import.meta.env.VITE_API_URL || "http://localhost:3000";
+const API_URL = API_BASE_URL;
 
 const GENEROS = [
   { value: "Ficção", label: "Ficção" },

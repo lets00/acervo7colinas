@@ -1,3 +1,4 @@
+import { API_BASE_URL } from "../../services/apiUrl.js";
 import { useRef } from "react";
 import IconButton from "@mui/material/IconButton";
 import ChevronLeftIcon from "@mui/icons-material/ChevronLeft";
@@ -35,7 +36,7 @@ function BookCarrossel({ title, books }) {
                         <BookCard
                             key={book.id}
                             id={book.id}
-                            imagem={book.img ? `http://localhost:3000${book.img}` : ""}
+                            imagem={book.img ? `${API_BASE_URL}${book.img}` : ""}
                             titulo={book.titulo}
                             avaliacao={book.avaliacao}
                         />

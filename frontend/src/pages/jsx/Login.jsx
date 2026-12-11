@@ -1,3 +1,4 @@
+import { API_BASE_URL } from "../../services/apiUrl.js";
 import React, { useState } from "react";
 import {
   Box, Typography, TextField, InputAdornment,
@@ -68,7 +69,7 @@ export default function Login() {
     setErro('');
 
     try {
-      const response = await fetch('http://localhost:3000/login', {
+      const response = await fetch(`${API_BASE_URL}/login`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email, senha }),

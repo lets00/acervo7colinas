@@ -68,6 +68,7 @@ git clone <URL_DO_REPOSITORIO>
 ```bash
 cd backend
 npm install
+# Copie .env.example para .env e configure as credenciais locais.
 npm run dev
 ```
 
@@ -76,6 +77,7 @@ npm run dev
 ```bash
 cd frontend
 npm install
+# Copie .env.example para .env e configure VITE_API_URL.
 npm run dev
 ```
 

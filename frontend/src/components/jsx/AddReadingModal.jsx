@@ -1,3 +1,4 @@
+import { API_BASE_URL } from "../../services/apiUrl.js";
 import { useEffect, useRef, useState } from "react";
 import Dialog from "@mui/material/Dialog";
 import DialogContent from "@mui/material/DialogContent";
@@ -49,7 +50,7 @@ export default function AddReadingModal({ open, onClose, onAdd, livrosEmProgress
         debounceRef.current = setTimeout(async () => {
             try {
                 const res = await fetch(
-                    `http://localhost:3000/livros?titulo=${encodeURIComponent(termo)}`
+                    `${API_BASE_URL}/livros?titulo=${encodeURIComponent(termo)}`
                 );
                 if (!res.ok) throw new Error("Erro na busca");
                 const data = await res.json();
@@ -119,7 +120,7 @@ export default function AddReadingModal({ open, onClose, onAdd, livrosEmProgress
                             <Box component="li" key={key} {...rest}>
                                 <Box
                                     component="img"
-                                    src={option.img ? `http://localhost:3000${option.img}` : ""}
+                                    src={option.img ? `${API_BASE_URL}${option.img}` : ""}
                                     alt=""
                                     sx={{
                                         width: 32,
@@ -177,7 +178,7 @@ export default function AddReadingModal({ open, onClose, onAdd, livrosEmProgress
                                 component="img"
                                 src={
                                     livroSelecionado.img
-                                        ? `http://localhost:3000${livroSelecionado.img}`
+                                        ? `${API_BASE_URL}${livroSelecionado.img}`
                                         : ""
                                 }
                                 alt={livroSelecionado.titulo}

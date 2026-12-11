@@ -1,3 +1,4 @@
+import { API_BASE_URL } from "../../services/apiUrl.js";
 import PageContent from "../../components/jsx/PageContent";
 import { useState, useMemo, useEffect, useCallback } from "react";
 import axios from "axios";
@@ -164,7 +165,7 @@ export default function MeusEmprestimos() {
         try {
             setErro("");
             setCarregando(true);
-            const { data } = await axios.get("http://localhost:3000/usuario/emprestimos/lista", {
+            const { data } = await axios.get(`${API_BASE_URL}/usuario/emprestimos/lista`, {
                 headers: { Authorization: `Bearer ${token}` },
             });
             if (!Array.isArray(data)) throw new Error("Resposta de empréstimos inválida.");
@@ -182,7 +183,7 @@ export default function MeusEmprestimos() {
 
     const cancelar = async (id) => {
         try {
-            await axios.patch(`http://localhost:3000/usuario/emprestimos/${id}/cancelar`, {}, {
+            await axios.patch(`${API_BASE_URL}/usuario/emprestimos/${id}/cancelar`, {}, {
                 headers: { Authorization: `Bearer ${getToken()}` },
             });
             await carregarEmprestimos();

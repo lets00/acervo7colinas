@@ -10,10 +10,6 @@ export async function criarFuncionario(req,res) {
         fotoPerfil
     };
 
-    console.log("BODY FUNCIONARIO:", req.body);
-    console.log("SENHA:", req.body.senha);
-    console.log("CONFIRMAÇÃO::", req.body.confirmacaoSenha);
-
     const resultado = funcionarioSchema.safeParse(dadosParaValidar);
 
     if(!resultado.success) {

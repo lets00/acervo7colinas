@@ -1,3 +1,4 @@
+import { API_BASE_URL } from "../../services/apiUrl.js";
 import PageContent from "../../components/jsx/PageContent";
 import { useEffect, useMemo, useState } from "react";
 import Box from "@mui/material/Box";
@@ -112,7 +113,7 @@ export default function Dashboard() {
             return;
         }
 
-        fetch(`http://localhost:3000/usuarios/progresso?user_id=${userId}`)
+        fetch(`${API_BASE_URL}/usuarios/progresso?user_id=${userId}`)
             .then((res) => {
                 if (!res.ok) throw new Error(mensagemErroApi(res.status, "o progresso"));
                 return res.json();
@@ -131,7 +132,7 @@ export default function Dashboard() {
             return;
         }
 
-        fetch(`http://localhost:3000/usuario/queroler?user_id=${userId}`)
+        fetch(`${API_BASE_URL}/usuario/queroler?user_id=${userId}`)
             .then((res) => {
                 if (!res.ok) throw new Error(mensagemErroApi(res.status, "a lista Quero Ler"));
                 return res.json();
@@ -150,7 +151,7 @@ export default function Dashboard() {
             return;
         }
 
-        fetch(`http://localhost:3000/usuarios/livros-por-mes?user_id=${userId}`)
+        fetch(`${API_BASE_URL}/usuarios/livros-por-mes?user_id=${userId}`)
             .then((res) => {
                 if (!res.ok) {
                     throw new Error(
@@ -205,7 +206,7 @@ export default function Dashboard() {
         setErroGeneros(null);
         setCarregandoGraficos((atual) => ({ ...atual, generos: true }));
 
-        fetch(`http://localhost:3000/usuarios/generos?user_id=${userId}`, {
+        fetch(`${API_BASE_URL}/usuarios/generos?user_id=${userId}`, {
             headers: { Authorization: `Bearer ${token}` },
         })
             .then((res) => {
@@ -266,7 +267,7 @@ export default function Dashboard() {
 
         try {
             setErroOperacao(null);
-            const res = await fetch("http://localhost:3000/usuarios/progresso", {
+            const res = await fetch(`${API_BASE_URL}/usuarios/progresso`, {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({
@@ -301,7 +302,7 @@ export default function Dashboard() {
     const handleEditSave = async (novoValor) => {
         try {
             setErroOperacao(null);
-            const res = await fetch("http://localhost:3000/usuarios/progresso", {
+            const res = await fetch(`${API_BASE_URL}/usuarios/progresso`, {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({
@@ -332,7 +333,7 @@ export default function Dashboard() {
     const handleExcluir = async (item) => {
         try {
             setErroOperacao(null);
-            const res = await fetch(`http://localhost:3000/usuarios/progresso/${item.id}`, {
+            const res = await fetch(`${API_BASE_URL}/usuarios/progresso/${item.id}`, {
                 method: "DELETE",
             });
 

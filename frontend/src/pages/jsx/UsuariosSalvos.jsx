@@ -1,3 +1,4 @@
+import { API_BASE_URL } from "../../services/apiUrl.js";
 import { useState, useMemo, useEffect } from "react";
 import Box from "@mui/material/Box";
 import Divider from "@mui/material/Divider";
@@ -88,7 +89,7 @@ export default function UsuariosSalvos() {
         try {
             setLoading(true);
             setError(null);
-            const res = await fetch("http://localhost:3000/usuarios", { signal });
+            const res = await fetch(`${API_BASE_URL}/usuarios`, { signal });
             if (!res.ok) throw new Error(`Erro ${res.status}: ${res.statusText}`);
             const data = await res.json();
             setUsuarios(data);
@@ -105,7 +106,7 @@ export default function UsuariosSalvos() {
     const handleDeletarUsuario = async (id) => {
         if (!window.confirm("Deseja excluir este usuário?")) return;
         try {
-            const res = await fetch(`http://localhost:3000/usuarios/${id}`, {
+            const res = await fetch(`${API_BASE_URL}/usuarios/${id}`, {
                 method: "DELETE",
             });
             if (!res.ok) throw new Error("Erro ao excluir do servidor.");

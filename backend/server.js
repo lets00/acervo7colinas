@@ -1,8 +1,11 @@
-import dotenv from 'dotenv';
-dotenv.config();
+import './src/config/environment.js';
 import app from './src/app.js';
 
-const PORT = 3000;
+if (!process.env.JWT_SECRET) {
+    throw new Error('JWT_SECRET não configurada. Preencha backend/.env.');
+}
+
+const PORT = Number(process.env.PORT || 3000);
 
 app.listen(PORT, () => {
     console.log(`Servidor rodando na porta ${PORT}`);

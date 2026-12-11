@@ -1,3 +1,4 @@
+import { API_BASE_URL } from "../../services/apiUrl.js";
 import { useState, useMemo, useEffect } from "react";
 import axios from "axios";
 import Box from "@mui/material/Box";
@@ -77,7 +78,7 @@ export default function LivrosSalvos() {
     const carregarLivros = async () => {
         try {
             setLoading(true);
-            const response = await axios.get("http://localhost:3000/livros");
+            const response = await axios.get(`${API_BASE_URL}/livros`);
             setLivros(response.data);
         } catch (error) {
             console.error("Erro ao buscar livros:", error);
@@ -89,7 +90,7 @@ export default function LivrosSalvos() {
     const handleExcluirLivro = async (id) => {
         if (window.confirm(`Tem certeza que deseja excluir o livro com ID ${id}?`)) {
             try {
-                await axios.delete(`http://localhost:3000/livros/${id}`);
+                await axios.delete(`${API_BASE_URL}/livros/${id}`);
                 alert("Livro excluído com sucesso!");
                 carregarLivros(); 
             } catch (error) {
@@ -218,7 +219,7 @@ export default function LivrosSalvos() {
                                                 <TableCell>
                                                     <Box sx={{ display: "flex", alignItems: "center", gap: 1.5 }}>
                                                         <Avatar
-                                                            src={row.img ? `http://localhost:3000${row.img}` : undefined}
+                                                            src={row.img ? `${API_BASE_URL}${row.img}` : undefined}
                                                             alt={row.titulo}
                                                             variant="rounded"
                                                             sx={{ width: 36, height: 52, flexShrink: 0 }}

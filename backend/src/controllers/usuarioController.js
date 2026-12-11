@@ -123,7 +123,7 @@ export async function listarGeneros(req, res) {
     try {
         dadosToken = jwt.verify(
             token,
-            process.env.JWT_SECRET || 'segredo'
+            process.env.JWT_SECRET
         );
     } catch (error) {
         return res.status(401).json({

@@ -13,9 +13,11 @@ import bcrypt from "bcrypt";
 
 async function seedDatabase() {
     try {
+        if (!process.env.SEED_PASSWORD) {
+            throw new Error('SEED_PASSWORD não configurada. Preencha backend/.env para executar o seed.');
+        }
         await sequelize.sync({ alter: true });
-
-        const senhaPadrao = await bcrypt.hash("123456", 10);
+        const senhaPadrao = await bcrypt.hash(process.env.SEED_PASSWORD, 10);
 
         await Usuario.findOrCreate({
             where: { email: "usuario@acervo7colinas.com.br" },

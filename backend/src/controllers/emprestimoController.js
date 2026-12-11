@@ -19,7 +19,7 @@ export async function listarEmprestimos(req, res) {
         : authorization;
     let dadosToken;
     try {
-        dadosToken = jwt.verify(token, process.env.JWT_SECRET || 'segredo');
+        dadosToken = jwt.verify(token, process.env.JWT_SECRET);
         if (!Number.isInteger(dadosToken.id) || dadosToken.id <= 0) {
             return res.status(401).json({ mensagem: 'Token inválido ou expirado!' });
         }
@@ -69,7 +69,7 @@ export async function listarQuantidadeEmprestimos(req, res) {
         try {
             dadosToken = jwt.verify(
                 token,
-                process.env.JWT_SECRET || 'segredo'
+                process.env.JWT_SECRET
             );
         }catch (error) {
             return res.status(401).json({
@@ -133,7 +133,7 @@ export async function criarEmprestimo(req, res) {
     try {
         dadosToken = jwt.verify(
             token,
-            process.env.JWT_SECRET || 'segredo'
+            process.env.JWT_SECRET
         );
     } catch (error) {
         return res.status(401).json({
@@ -306,11 +306,12 @@ export async function criarEmprestimo(req, res) {
                                 entrega_id: novaEntrega.id,
                                 entregador_id: entregadorSorteado.id
                             },
-                            process.env.JWT_SECRET || 'segredo',
+                            process.env.JWT_SECRET,
                             { expiresIn: '5m' }
                         );
 
-                        const urlConvite = `http://localhost:3000/entregas/convites/${tokenConvite}/aceitar`;
+                        const apiPublica = (process.env.API_PUBLIC_URL || 'http://localhost:3000').replace(/\/+$/, '');
+                        const urlConvite = `${apiPublica}/entregas/convites/${tokenConvite}/aceitar`;
 
                         convites.push({ id: novaEntrega.id, url: urlConvite });
                     } else {

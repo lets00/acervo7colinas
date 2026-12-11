@@ -1,3 +1,4 @@
+import { API_BASE_URL } from "../../services/apiUrl.js";
 import PageContent from "../../components/jsx/PageContent";
 import { useEffect, useState, useRef } from "react";
 import Box from "@mui/material/Box";
@@ -78,7 +79,7 @@ function Home() {
     useEffect(() => {
         async function carregarLivros() {
             try {
-                const resposta = await fetch("http://localhost:3000/livros");
+                const resposta = await fetch(`${API_BASE_URL}/livros`);
                 if (!resposta.ok) {
                     throw new Error(`Falha ao carregar livros: HTTP ${resposta.status}`);
                 }
@@ -97,7 +98,7 @@ function Home() {
 
         async function carregarAgendas() {
             try {
-                const resposta = await fetch("http://localhost:3000/agendas");
+                const resposta = await fetch(`${API_BASE_URL}/agendas`);
                 if (!resposta.ok) {
                     throw new Error(`Falha ao carregar agendas: HTTP ${resposta.status}`);
                 }

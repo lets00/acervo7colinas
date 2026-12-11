@@ -7,7 +7,7 @@ export const aceitarConvite = async (req, res) => {
 
         const dadosConvite = jwt.verify(
             token,
-            process.env.JWT_SECRET || 'segredo'
+            process.env.JWT_SECRET
         );
 
         const entrega = await Entrega.findByPk(dadosConvite.entrega_id);

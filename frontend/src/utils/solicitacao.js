@@ -1,3 +1,4 @@
+import { API_BASE_URL } from "../services/apiUrl.js";
 // Preencher somente depois da definição das regras pela biblioteca.
 export const REGRAS_EMPRESTIMO = {
     prazoEntregaDiasUteis: null,
@@ -28,5 +29,5 @@ export function formatarEndereco(endereco) {
 
 export function capaLivro(livro) {
     if (!livro.img) return undefined;
-    return livro.img.startsWith("/") ? `http://localhost:3000${livro.img}` : livro.img;
+    return livro.img.startsWith("/") ? `${API_BASE_URL}${livro.img}` : livro.img;
 }

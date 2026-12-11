@@ -1,3 +1,4 @@
+import { API_BASE_URL } from "../../services/apiUrl.js";
 import PageContent from "../../components/jsx/PageContent";
 import { useState, useEffect } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
@@ -26,7 +27,7 @@ function coverSrc(livro) {
     if (!livro?.img) return null;
 
     if (livro.img.startsWith("http")) return livro.img;
-    if (livro.img.startsWith("/")) return `http://localhost:3000${livro.img}`;
+    if (livro.img.startsWith("/")) return `${API_BASE_URL}${livro.img}`;
     return livro.img;
 }
 
@@ -59,9 +60,9 @@ function SolicitacaoListaEmprestimo() {
                 const token = getToken();
                 if (!token) throw new Error("Faça login para consultar suas vagas.");
                 const [livrosRes, exemplaresRes, quantidadeRes] = await Promise.all([
-                    fetch("http://localhost:3000/livros"),
-                    fetch("http://localhost:3000/exemplares"),
-                    fetch("http://localhost:3000/usuario/emprestimos", { headers: { Authorization: `Bearer ${token}` } }),
+                    fetch(`${API_BASE_URL}/livros`),
+                    fetch(`${API_BASE_URL}/exemplares`),
+                    fetch(`${API_BASE_URL}/usuario/emprestimos`, { headers: { Authorization: `Bearer ${token}` } }),
                 ]);
 
                 if (!ativo) return;

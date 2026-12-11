@@ -9,7 +9,7 @@ export function autenticar(req, res, next) {
     }
 
     try {
-        const sessao = jwt.verify(token, process.env.JWT_SECRET || 'segredo');
+        const sessao = jwt.verify(token, process.env.JWT_SECRET);
         if (!Number.isInteger(sessao.id) || sessao.id <= 0 || !TIPOS_USUARIO.has(sessao.tipo)) {
             return res.status(401).json({ mensagem: 'Sessão inválida. Faça login novamente.' });
         }

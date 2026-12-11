@@ -1,3 +1,4 @@
+import { API_BASE_URL } from "../../services/apiUrl.js";
 import PageContent from "../../components/jsx/PageContent";
 import { useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
@@ -16,7 +17,7 @@ import { capaLivro, enderecoCompleto, enderecoDoUsuario, formatarEndereco, REGRA
 import enderecoIcone from "../../assets/solicitacao/address.png";
 import "../css/DetalhesSolicitacaoEmprestimo.css";
 
-const API = "http://localhost:3000";
+const API = API_BASE_URL;
 const CAMPOS_ENDERECO = [
     ["nome", "Nome do endereço", "Ex.: Casa, trabalho"],
     ["cep", "CEP", "00000-000"],
