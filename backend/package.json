@@ -5,7 +5,8 @@
   "main": "index.js",
   "scripts": {
     "dev": "node server.js",
-    "seed": "node src/config/seed.js"
+    "seed": "node src/config/seed.js",
+    "migrar:emprestimos": "node src/config/migrarEmprestimos.js"
   },
   "keywords": [],
   "author": "",

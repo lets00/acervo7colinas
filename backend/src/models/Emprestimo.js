@@ -19,6 +19,16 @@ const Emprestimo = sequelize.define('Emprestimo', {
         allowNull: false
     },
 
+    status: {
+        type: DataTypes.STRING(20),
+        allowNull: true,
+        validate: { isIn: [['SOLICITADO', 'EM_ANDAMENTO', 'DEVOLVIDO', 'CANCELADO']] }
+    },
+    data_solicitacao: { type: DataTypes.DATEONLY, allowNull: true },
+    data_inicio: { type: DataTypes.DATEONLY, allowNull: true },
+    data_prevista_devolucao: { type: DataTypes.DATEONLY, allowNull: true },
+    data_devolucao: { type: DataTypes.DATEONLY, allowNull: true },
+
     tipo_retirada: {
         type: DataTypes.STRING(20),
         allowNull: false,
