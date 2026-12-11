@@ -49,13 +49,6 @@ import "../css/MeusEmprestimos.css";
 /* ─────────────────────────────────────────
    HELPERS
 ───────────────────────────────────────── */
-function dataDeHoje() {
-    const agora = new Date();
-    const mes = String(agora.getMonth() + 1).padStart(2, "0");
-    const dia = String(agora.getDate()).padStart(2, "0");
-    return `${agora.getFullYear()}-${mes}-${dia}`;
-}
-
 
 function formatarData(data) {
     if (!data) return "—";
@@ -63,10 +56,9 @@ function formatarData(data) {
     return `${dia}/${mes}/${ano}`;
 }
 
-function derivarStatus({ is_devolvido, data_entrega }) {
-    if (is_devolvido) return "Devolvido";
-    if (!data_entrega) return "Solicitado";
-    return data_entrega < dataDeHoje() ? "Atrasado" : "Ativo";
+function derivarStatus(emprestimo) {
+    if (emprestimo.atrasado) return "Atrasado";
+    return { SOLICITADO: "Solicitado", EM_ANDAMENTO: "Ativo", DEVOLVIDO: "Devolvido", CANCELADO: "Cancelado" }[emprestimo.status] ?? "Em revisão";
 }
 
 function paraLinha(emprestimo) {
@@ -76,9 +68,9 @@ function paraLinha(emprestimo) {
         livro: emprestimo.Livro?.titulo ?? "Livro removido",
         autor: emprestimo.Livro?.autor ?? "",
         capa: capaLivro(emprestimo.Livro ?? {}),
-        dataPedido: formatarData(emprestimo.data_emprestimo),
-        devolucaoPrevista: formatarData(emprestimo.data_entrega),
-        dataEntrega: emprestimo.data_entrega,
+        dataPedido: formatarData(emprestimo.data_solicitacao ?? emprestimo.data_emprestimo),
+        devolucaoPrevista: formatarData(emprestimo.data_prevista_devolucao),
+        podeCancelar: emprestimo.pode_cancelar,
         status: derivarStatus(emprestimo),
     };
 }
@@ -187,6 +179,17 @@ export default function MeusEmprestimos() {
     useEffect(() => {
         carregarEmprestimos();
     }, [carregarEmprestimos]);
+
+    const cancelar = async (id) => {
+        try {
+            await axios.patch(`http://localhost:3000/usuario/emprestimos/${id}/cancelar`, {}, {
+                headers: { Authorization: `Bearer ${getToken()}` },
+            });
+            await carregarEmprestimos();
+        } catch (error) {
+            setErro(error.response?.data?.mensagem ?? "Não foi possível cancelar a solicitação.");
+        }
+    };
 
     /* contagens para os cards */
     const counts = useMemo(() => ({
@@ -359,18 +362,16 @@ export default function MeusEmprestimos() {
 
                                                 <TableCell>
                                                     <div className="acoes-cell">
-                                                        {row.status === "Solicitado" && (
-                                                            <Tooltip title="Cancelamento disponível em uma próxima etapa">
+                                                        {row.podeCancelar && (
                                                                 <Button
                                                                     variant="outlined"
                                                                     size="small"
                                                                     startIcon={<CloseIcon />}
-                                                                    disabled
+                                                                    onClick={() => cancelar(row.id)}
                                                                     sx={actionBtnSx}
                                                                 >
                                                                     Cancelar
                                                                 </Button>
-                                                            </Tooltip>
                                                         )}
                                                         {row.status === "Atrasado" && (
                                                             <Tooltip title="Renovação disponível em uma próxima etapa">

@@ -109,20 +109,14 @@ export default function DetalhesSolicitacaoEmprestimo() {
                 setFeedback({ severity: "error", message: "A disponibilidade mudou. Volte à lista e revise os livros selecionados." });
                 return;
             }
-            // A API atual registra um livro por chamada, sem transação em lote.
-            const confirmados = [];
-            for (const livro of livros) {
-                try {
-                    await axios.post(`${API}/usuario/emprestimos`, { token, livro_id: Number(livro.id) });
-                    confirmados.push(Number(livro.id));
-                    setLivros(anteriores => anteriores.filter(item => Number(item.id) !== Number(livro.id)));
-                } catch (error) {
-                    const motivo = error.response?.data?.mensagem ?? "Não foi possível confirmar o registro. Confira com a biblioteca antes de tentar novamente.";
-                    setFeedback({ severity: "error", message: `${confirmados.length} de ${livros.length} livro(s) registrado(s). Envio interrompido em “${livro.titulo}”. ${motivo}` });
-                    return;
-                }
-            }
-            navigate("/meus-emprestimos", { replace: true, state: { mensagem: `${confirmados.length} livro(s) registrado(s) com sucesso.` } });
+            await axios.post(`${API}/usuario/emprestimos`, {
+                livros_ids: livros.map(livro => Number(livro.id)),
+                tipo_retirada: entrega === "delivery" ? "ENTREGA" : "RETIRADA",
+                ...(entrega === "delivery" ? { endereco_entrega: formatarEndereco(endereco) } : {}),
+            }, { headers: { Authorization: `Bearer ${token}` } });
+            const confirmados = new Set(livros.map(livro => Number(livro.id)));
+            setLivros(anteriores => anteriores.filter(item => !confirmados.has(Number(item.id))));
+            navigate("/meus-emprestimos", { replace: true, state: { mensagem: `${confirmados.size} livro(s) registrado(s) com sucesso.` } });
         } catch (error) {
             setFeedback({ severity: "error", message: error.response?.data?.mensagem
                 ?? "Não foi possível confirmar a solicitação. Tente novamente." });
@@ -181,7 +175,7 @@ export default function DetalhesSolicitacaoEmprestimo() {
                         </Box>
                         <Box component="section" aria-labelledby="forma-entrega">
                             <Typography component="h2" id="forma-entrega" className="detalhes-secao-titulo">Forma de entrega</Typography>
-                            <Alert severity="info" sx={{ mb: 2 }}>O envio registra os livros solicitados. Combine a entrega ou retirada com a biblioteca; a preferência e o endereço abaixo ficam apenas neste navegador.</Alert>
+                            <Alert severity="info" sx={{ mb: 2 }}>A forma de recebimento e o endereço de entrega serão enviados junto com a solicitação.</Alert>
                             <RadioGroup aria-labelledby="forma-entrega" name="forma-entrega" value={entrega}
                                 onChange={event => setEntrega(event.target.value)} className="detalhes-entregas">
                                 {[

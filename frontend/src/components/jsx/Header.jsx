@@ -248,14 +248,14 @@ export default function Header() {
                     </MenuItem>
                   )}
                   {podeGerenciarEntregas && (
-                    <MenuItem
-                      onClick={() => {
-                        navigate("/entregas");
-                        fecharMenuHamburguer();
-                      }}
-                    >
-                      Gerenciar Entregas
-                    </MenuItem>
+                    <>
+                      <MenuItem onClick={() => { navigate("/entregas"); fecharMenuHamburguer(); }}>
+                        Gerenciar Entregas
+                      </MenuItem>
+                      <MenuItem onClick={() => { navigate("/gestao-emprestimos"); fecharMenuHamburguer(); }}>
+                        Gerenciar Empréstimos
+                      </MenuItem>
+                    </>
                   )}
 
                   {isAdmin && (

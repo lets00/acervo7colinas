@@ -17,7 +17,7 @@ import Tooltip from "@mui/material/Tooltip";
 import Header from "../../components/jsx/Header";
 import Footer from "../../components/jsx/Footer";
 import { useEmprestimo } from "../../context/EmprestimoContext";
-import { getUsuario } from "../../utils/auth";
+import { getToken, getUsuario } from "../../utils/auth";
 import "../css/SolicitacaoListaEmprestimo.css";
 
 const LIMITE_EMPRESTIMOS_ATIVOS = 3;
@@ -40,7 +40,7 @@ function SolicitacaoListaEmprestimo() {
 
     const [selecionados, setSelecionados] = useState([]);
     const [feedback, setFeedback] = useState(null);
-    const vagasRestantes = LIMITE_EMPRESTIMOS_ATIVOS;
+    const [vagasRestantes, setVagasRestantes] = useState(0);
 
     useEffect(() => {
         let ativo = true;
@@ -56,19 +56,29 @@ function SolicitacaoListaEmprestimo() {
             setCarregando(true);
 
             try {
-                const [livrosRes, exemplaresRes] = await Promise.all([
+                const token = getToken();
+                if (!token) throw new Error("Faça login para consultar suas vagas.");
+                const [livrosRes, exemplaresRes, quantidadeRes] = await Promise.all([
                     fetch("http://localhost:3000/livros"),
                     fetch("http://localhost:3000/exemplares"),
+                    fetch("http://localhost:3000/usuario/emprestimos", { headers: { Authorization: `Bearer ${token}` } }),
                 ]);
 
                 if (!ativo) return;
 
-                if (!livrosRes.ok || !exemplaresRes.ok) throw new Error("Falha ao consultar disponibilidade");
+                if (!quantidadeRes.ok) {
+                    throw new Error(quantidadeRes.status === 401 || quantidadeRes.status === 403
+                        ? "Não foi possível confirmar sua sessão. Faça login novamente."
+                        : "Não foi possível consultar suas vagas de empréstimo.");
+                }
+                if (!livrosRes.ok || !exemplaresRes.ok) throw new Error("Não foi possível consultar a disponibilidade dos livros.");
 
                 const livrosApi = await livrosRes.json();
                 const exemplares = await exemplaresRes.json();
                 if (!Array.isArray(livrosApi) || !Array.isArray(exemplares)) throw new Error("Resposta inválida");
-                const vagas = LIMITE_EMPRESTIMOS_ATIVOS;
+                const { vagas } = await quantidadeRes.json();
+                if (!Number.isInteger(vagas) || vagas < 0) throw new Error("Quantidade inválida");
+                setVagasRestantes(vagas);
 
                 const livrosAtualizados = carrinho.map(livroCarrinho => {
                     const naApi = livrosApi.find(l => Number(l.id) === Number(livroCarrinho.id));
@@ -90,9 +100,11 @@ function SolicitacaoListaEmprestimo() {
                         !Array.isArray(selecaoAnterior?.livroIds) || selecaoAnterior.livroIds.map(Number).includes(Number(l.id))
                     )).map(l => l.id).slice(0, vagas)
                 );
-            } catch {
+            } catch (error) {
                 if (!ativo) return;
-                setFeedback({ severidade: "error", mensagem: "Não foi possível verificar a disponibilidade dos livros. Tente novamente mais tarde." });
+                setFeedback({ severidade: "error", mensagem: error.message === 'Failed to fetch'
+                    ? "Não foi possível conectar ao servidor. Tente novamente mais tarde."
+                    : error.message || "Não foi possível carregar os dados da solicitação." });
                 setLivros(carrinho);
                 setSelecionados([]);
             } finally {
@@ -152,7 +164,7 @@ function SolicitacaoListaEmprestimo() {
 
                     {!carregando && vagasRestantes < livros.length && (
                         <Typography sx={{ fontSize: 13, color: "#888", mt: "4px" }}>
-                            Selecione até {vagasRestantes} livros por envio.
+                            Você pode solicitar até {vagasRestantes} livro(s), considerando seus empréstimos em andamento.
                         </Typography>
                     )}
 
