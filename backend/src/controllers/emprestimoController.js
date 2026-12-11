@@ -23,6 +23,9 @@ export async function listarEmprestimos(req, res) {
         if (!Number.isInteger(dadosToken.id) || dadosToken.id <= 0) {
             return res.status(401).json({ mensagem: 'Token inválido ou expirado!' });
         }
+        if (dadosToken.tipo !== 'usuario') {
+            return res.status(403).json({ mensagem: 'Acesso permitido apenas para usuários.' });
+        }
     } catch {
         return res.status(401).json({ mensagem: 'Token inválido ou expirado!' });
     }
@@ -74,7 +77,7 @@ export async function listarQuantidadeEmprestimos(req, res) {
             });
         }
 
-        if (dadosToken.tipo !== 'usuario') {
+        if (dadosToken.tipo !== 'usuario' || !Number.isInteger(dadosToken.id) || dadosToken.id <= 0) {
             return res.status(403).json({
                 mensagem: 'Acesso permitido apenas para usuários!'
             });
@@ -138,7 +141,7 @@ export async function criarEmprestimo(req, res) {
         });
     }
 
-    if (dadosToken.tipo !== 'usuario') {
+    if (dadosToken.tipo !== 'usuario' || !Number.isInteger(dadosToken.id) || dadosToken.id <= 0) {
         return res.status(403).json({
             mensagem: 'Acesso permitido apenas para usuários!'
         });
