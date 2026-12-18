@@ -1,2 +1,7 @@
 .spec
 text.tex
+
+# Configuração local e credenciais; exemplos podem ser versionados.
+.env
+.env.*
+!.env.example
