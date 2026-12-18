@@ -28,6 +28,7 @@ const Emprestimo = sequelize.define('Emprestimo', {
     data_inicio: { type: DataTypes.DATEONLY, allowNull: true },
     data_prevista_devolucao: { type: DataTypes.DATEONLY, allowNull: true },
     data_devolucao: { type: DataTypes.DATEONLY, allowNull: true },
+    data_cancelamento: { type: DataTypes.DATEONLY, allowNull: true },
 
     tipo_retirada: {
         type: DataTypes.STRING(20),

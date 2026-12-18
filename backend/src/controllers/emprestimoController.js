@@ -2,39 +2,34 @@ import jwt from 'jsonwebtoken';
 import { Op } from 'sequelize';
 import Emprestimo from '../models/Emprestimo.js';
 import sequelize from '../config/database.js';
+import { LIMITE_EMPRESTIMOS_ATIVOS, dataDeHoje } from '../config/emprestimo.js';
 import Usuario from '../models/Usuario.js';
 import Livro from '../models/Livro.js';
 import Exemplar from '../models/Exemplar.js';
 import Entrega from '../models/Entrega.js';
 import Entregador from '../models/Entregador.js';
 
+export function condicaoEmprestimoAtivo() {
+    return {
+        [Op.or]: [
+            { status: { [Op.in]: ['SOLICITADO', 'EM_ANDAMENTO'] } },
+            { status: null, is_devolvido: false, [Op.or]: [{ status_retirada: null }, { status_retirada: { [Op.ne]: 'CANCELADO' } }] }
+        ]
+    };
+}
+
 export async function listarEmprestimos(req, res) {
-    const authorization = req.headers.authorization;
-    if (!authorization) {
-        return res.status(401).json({ mensagem: 'Token não informado!' });
-    }
-
-    const token = authorization.startsWith('Bearer ')
-        ? authorization.slice(7)
-        : authorization;
-    let dadosToken;
-    try {
-        dadosToken = jwt.verify(token, process.env.JWT_SECRET || 'segredo');
-        if (!Number.isInteger(dadosToken.id) || dadosToken.id <= 0) {
-            return res.status(401).json({ mensagem: 'Token inválido ou expirado!' });
-        }
-        if (dadosToken.tipo !== 'usuario') {
-            return res.status(403).json({ mensagem: 'Acesso permitido apenas para usuários.' });
-        }
-    } catch {
-        return res.status(401).json({ mensagem: 'Token inválido ou expirado!' });
+    if (!req.auth || req.auth.tipo !== 'usuario' || !Number.isInteger(req.auth.id) || req.auth.id <= 0) {
+        return res.status(403).json({ mensagem: 'Acesso permitido apenas para usuários.' });
     }
 
     try {
+        const hoje = dataDeHoje();
         const emprestimos = await Emprestimo.findAll({
-            where: { user_id: dadosToken.id },
+            where: { user_id: req.auth.id },
             include: [
                 { model: Livro, attributes: ['id', 'titulo', 'autor', 'img'] },
+                { model: Exemplar, attributes: ['id', 'secao'] },
                 { model: Entrega, attributes: ['status'] }
             ],
             order: [['data_emprestimo', 'DESC'], ['id', 'DESC']],
@@ -42,8 +37,11 @@ export async function listarEmprestimos(req, res) {
         return res.status(200).json(emprestimos.map(item => {
             const dados = item.toJSON();
             const emTransito = dados.Entregas?.some(entrega => ['SAIU_DA_BIBLIOTECA', 'ENTREGUE'].includes(entrega.status));
-            return { ...dados, pode_cancelar: dados.status === 'SOLICITADO' && !emTransito && Boolean(dados.exemplar_id),
-                atrasado: dados.status === 'EM_ANDAMENTO' && Boolean(dados.data_prevista_devolucao) && dados.data_prevista_devolucao < dataDeHoje() };
+            return {
+                ...dados,
+                pode_cancelar: dados.status === 'SOLICITADO' && !emTransito && Boolean(dados.exemplar_id),
+                atrasado: dados.status === 'EM_ANDAMENTO' && Boolean(dados.data_prevista_devolucao) && dados.data_prevista_devolucao < hoje
+            };
         }));
     } catch (error) {
         console.error('Erro ao listar empréstimos:', error);
@@ -52,48 +50,27 @@ export async function listarEmprestimos(req, res) {
 }
 
 export async function listarQuantidadeEmprestimos(req, res) {
+    if (!req.auth || req.auth.tipo !== 'usuario' || !Number.isInteger(req.auth.id) || req.auth.id <= 0) {
+        return res.status(403).json({
+            mensagem: 'Acesso permitido apenas para usuários!'
+        });
+    }
+
     try {
-        const authorization = req.headers.authorization;
-
-        if (!authorization) {
-            return res. status(401).json({
-                mensagem: 'Token não informado!'
-            });
-        }
-
-        const token = authorization.startsWith('Bearer ')
-            ? authorization.split(' ')[1]
-            : authorization;
-        let dadosToken;
-
-        try {
-            dadosToken = jwt.verify(
-                token,
-                process.env.JWT_SECRET || 'segredo'
-            );
-        }catch (error) {
-            return res.status(401).json({
-                mensagem: 'Token inválido ou expirado!'
-            });
-        }
-
-        if (dadosToken.tipo !== 'usuario' || !Number.isInteger(dadosToken.id) || dadosToken.id <= 0) {
-            return res.status(403).json({
-                mensagem: 'Acesso permitido apenas para usuários!'
-            });
-        }
-
         const quantidade = await Emprestimo.count({
             where: {
-                user_id: dadosToken.id,
+                user_id: req.auth.id,
                 ...condicaoEmprestimoAtivo()
             }
         });
+        const vagas = Math.max(0, LIMITE_EMPRESTIMOS_ATIVOS - quantidade);
 
         return res.status(200).json({
             quantidade,
-            limite: LIMITE_EMPRESTIMO_ATIVOS,
-            vagas: Math.max(0, LIMITE_EMPRESTIMO_ATIVOS - quantidade)
+            limite: LIMITE_EMPRESTIMOS_ATIVOS,
+            vagas,
+            emprestimos_ativos: quantidade,
+            vagas_disponiveis: vagas
         });
     } catch (error) {
         console.error('Erro ao listar empréstimos:', error);
@@ -105,16 +82,14 @@ export async function listarQuantidadeEmprestimos(req, res) {
 }
 
 export async function criarEmprestimo(req, res) {
-    const { livro_id, livros_ids, endereco_entrega, tipo_retirada = 'RETIRADA' } = req.body;
-    const authorization = req.headers.authorization;
-    const token = authorization?.startsWith('Bearer ') ? authorization.slice(7) : req.body.token;
-    const idsRecebidos = livros_ids === undefined ? [livro_id] : livros_ids;
-
-    if (!token) {
-        return res.status(401).json({
-            mensagem: 'Token não informado!'
+    if (!req.auth || req.auth.tipo !== 'usuario' || !Number.isInteger(req.auth.id) || req.auth.id <= 0) {
+        return res.status(403).json({
+            mensagem: 'Acesso permitido apenas para usuários!'
         });
     }
+
+    const { livro_id, livros_ids, endereco_entrega, tipo_retirada = 'RETIRADA' } = req.body;
+    const idsRecebidos = livros_ids === undefined ? [livro_id] : livros_ids;
 
     if (!['ENTREGA', 'RETIRADA'].includes(tipo_retirada)) {
         return res.status(400).json({
@@ -127,30 +102,12 @@ export async function criarEmprestimo(req, res) {
         return res.status(400).json({ mensagem: 'Informe uma lista de IDs de livros válidos!' });
     }
     const idsLivros = [...new Set(idsRecebidos)].sort((a, b) => a - b);
-
-    let dadosToken;
-
-    try {
-        dadosToken = jwt.verify(
-            token,
-            process.env.JWT_SECRET || 'segredo'
-        );
-    } catch (error) {
-        return res.status(401).json({
-            mensagem: 'Token inválido ou expirado!'
-        });
-    }
-
-    if (dadosToken.tipo !== 'usuario' || !Number.isInteger(dadosToken.id) || dadosToken.id <= 0) {
-        return res.status(403).json({
-            mensagem: 'Acesso permitido apenas para usuários!'
-        });
-    }
+    const hoje = dataDeHoje();
 
     try {
         const emprestimos = await sequelize.transaction(async (transaction) => {
-            //bloqueia o usuário durante a solciitação
-            const usuario = await Usuario.findByPk(dadosToken.id, {
+            // Bloqueia o usuário durante a solicitação
+            const usuario = await Usuario.findByPk(req.auth.id, {
                 transaction,
                 lock: transaction.LOCK.UPDATE
             });
@@ -188,26 +145,27 @@ export async function criarEmprestimo(req, res) {
             }
 
             const quantidadeAtivos = await Emprestimo.count({
-                where: { user_id: dadosToken.id, ...condicaoEmprestimoAtivo() },
+                where: { user_id: req.auth.id, ...condicaoEmprestimoAtivo() },
                 transaction
             });
-            const vagas = Math.max(0, LIMITE_EMPRESTIMO_ATIVOS - quantidadeAtivos);
+            const vagas = Math.max(0, LIMITE_EMPRESTIMOS_ATIVOS - quantidadeAtivos);
             if (idsLivros.length > vagas) {
                 const erro = new Error(`Limite de 3 livros: você tem ${quantidadeAtivos} em andamento e ${vagas} vaga(s) disponível(is).`);
                 erro.status = 409;
-                erro.codigo = 'LIMITE_EMPRESTIMOS';
+                erro.codigo = 'LIMITE_EMPRESTIMOS_EXCEDIDO';
                 erro.quantidade = quantidadeAtivos;
                 erro.vagas = vagas;
+                erro.quantidade_solicitada = idsLivros.length;
                 throw erro;
             }
 
             const criados = [];
             const convites = [];
-            for (const livro_id of idsLivros) {
+            for (const livroIdAtual of idsLivros) {
                 const emprestimoExistente = await Emprestimo.findOne({
                     where: {
-                        user_id: dadosToken.id,
-                        livro_id,
+                        user_id: req.auth.id,
+                        livro_id: livroIdAtual,
                         ...condicaoEmprestimoAtivo()
                     },
                     transaction
@@ -222,8 +180,10 @@ export async function criarEmprestimo(req, res) {
                     throw erro;
                 }
 
-                const livro = await Livro.findByPk(livro_id, {
-                    transaction
+                // Bloqueia o livro para evitar corrida com exclusão de livro
+                const livro = await Livro.findByPk(livroIdAtual, {
+                    transaction,
+                    lock: transaction.LOCK.UPDATE
                 });
 
                 if (!livro) {
@@ -234,7 +194,7 @@ export async function criarEmprestimo(req, res) {
 
                 const exemplar = await Exemplar.findOne({
                     where: {
-                        id_livro: livro_id,
+                        id_livro: livroIdAtual,
                         disponivel: true
                     },
                     transaction,
@@ -251,16 +211,16 @@ export async function criarEmprestimo(req, res) {
                 }
 
                 const novoEmprestimo = await Emprestimo.create({
-                    user_id: dadosToken.id,
-                    livro_id,
+                    user_id: req.auth.id,
+                    livro_id: livroIdAtual,
                     status: 'SOLICITADO',
-                    data_solicitacao: dataDeHoje(),
+                    data_solicitacao: hoje,
                     exemplar_id: exemplar.id,
                     tipo_retirada,
                     status_retirada: tipo_retirada === 'RETIRADA'
                         ? 'AGUARDANDO_APROVACAO'
                         : null,
-                    data_emprestimo: dataDeHoje(),
+                    data_emprestimo: hoje,
                     data_entrega: null,
                     is_devolvido: false
                 }, { transaction });
@@ -280,7 +240,7 @@ export async function criarEmprestimo(req, res) {
                     }, { transaction });
 
                     await novaEntrega.update(
-                        { status: 'BUSCANDO_ENTREGADOR'},
+                        { status: 'BUSCANDO_ENTREGADOR' },
                         { transaction }
                     );
 
@@ -346,29 +306,20 @@ export async function criarEmprestimo(req, res) {
                 ? error.message
                 : 'Erro ao criar empréstimo!',
             ...(error.codigo ? { codigo: error.codigo } : {}),
-            ...(error.codigo === 'LIMITE_EMPRESTIMOS' ? { quantidade: error.quantidade, vagas: error.vagas } : {})
+            ...(error.codigo === 'LIMITE_EMPRESTIMOS_EXCEDIDO' ? {
+                limite: LIMITE_EMPRESTIMOS_ATIVOS,
+                quantidade: error.quantidade,
+                vagas: error.vagas,
+                emprestimos_ativos: error.quantidade,
+                vagas_disponiveis: error.vagas,
+                quantidade_solicitada: error.quantidade_solicitada
+            } : {})
         });
     }
 }
 
-const LIMITE_EMPRESTIMO_ATIVOS = 3;
-
-function condicaoEmprestimoAtivo() {
-    return {
-        [Op.or]: [
-            { status: { [Op.in]: ['SOLICITADO', 'EM_ANDAMENTO'] } },
-            { status: null, is_devolvido: false, [Op.or]: [{ status_retirada: null }, { status_retirada: { [Op.ne]: 'CANCELADO' } }] }
-        ]
-    };
-}
-
-function dataDeHoje() {
-    return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(new Date());
-}
-
 export async function atualizarEmprestimo(req, res) {
     return res.status(410).json({ mensagem: 'Use as operações de confirmação, devolução ou cancelamento do empréstimo.' });
-
 }
 
 export async function aprovarRetirada(req, res) {

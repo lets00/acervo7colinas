@@ -1,6 +1,6 @@
-import jwt from 'jsonwebtoken';
 import { validate as validarUuid } from 'uuid';
 import sequelize from '../config/database.js';
+import { PRAZO_EMPRESTIMO_DIAS, adicionarDias, dataDeHoje } from '../config/emprestimo.js';
 import Usuario from '../models/Usuario.js';
 import Emprestimo from '../models/Emprestimo.js';
 import Exemplar from '../models/Exemplar.js';
@@ -11,22 +11,28 @@ function erro(status, mensagem) {
     return Object.assign(new Error(mensagem), { status });
 }
 
-function hoje() {
-    return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(new Date());
-}
-
 export async function listarParaGestao(req, res) {
     try {
+        const hoje = dataDeHoje();
         const emprestimos = await Emprestimo.findAll({
-            where: { status: ['SOLICITADO', 'EM_ANDAMENTO'] },
             include: [
-                { model: Livro, attributes: ['id', 'titulo'] },
+                { model: Livro, attributes: ['id', 'titulo', 'autor'] },
                 { model: Usuario, attributes: ['id', 'nomeCompleto'] },
+                { model: Exemplar, attributes: ['id', 'secao', 'disponivel'] },
                 { model: Entrega, attributes: ['id', 'status'] }
             ],
             order: [['data_emprestimo', 'DESC'], ['id', 'DESC']]
         });
-        return res.json(emprestimos);
+
+        return res.json(emprestimos.map(item => {
+            const dados = item.toJSON();
+            return {
+                ...dados,
+                atrasado: dados.status === 'EM_ANDAMENTO'
+                    && Boolean(dados.data_prevista_devolucao)
+                    && dados.data_prevista_devolucao < hoje
+            };
+        }));
     } catch (error) {
         console.error('Erro ao listar empréstimos para gestão:', error);
         return res.status(500).json({ mensagem: 'Não foi possível carregar os empréstimos.' });
@@ -34,18 +40,10 @@ export async function listarParaGestao(req, res) {
 }
 
 export async function cancelarEmprestimo(req, res) {
-    const authorization = req.headers.authorization;
-    if (!authorization?.startsWith('Bearer ')) return res.status(401).json({ mensagem: 'Token não informado.' });
-    let usuario;
-    try {
-        usuario = jwt.verify(authorization.slice(7), process.env.JWT_SECRET || 'segredo');
-    } catch {
-        return res.status(401).json({ mensagem: 'Token inválido ou expirado.' });
-    }
-    if (usuario.tipo !== 'usuario' || !Number.isInteger(usuario.id)) {
+    if (!req.auth || req.auth.tipo !== 'usuario' || !Number.isInteger(req.auth.id)) {
         return res.status(403).json({ mensagem: 'Acesso permitido apenas ao usuário.' });
     }
-    return transicionar(req, res, 'CANCELADO', usuario.id);
+    return transicionar(req, res, 'CANCELADO', req.auth.id);
 }
 
 export function confirmarEntrega(req, res) {
@@ -93,18 +91,21 @@ async function transicionar(req, res, destino, usuarioId) {
             if (destino === 'EM_ANDAMENTO' && emprestimo.tipo_retirada === 'ENTREGA' && !entregas.some(e => e.status === 'SAIU_DA_BIBLIOTECA')) {
                 throw erro(409, 'A entrega deve estar em trânsito antes da confirmação física.');
             }
+            const hoje = dataDeHoje();
             const dados = { status: destino };
             if (destino === 'EM_ANDAMENTO') {
-                dados.data_inicio = hoje();
+                dados.data_inicio = hoje;
+                dados.data_prevista_devolucao = adicionarDias(hoje, PRAZO_EMPRESTIMO_DIAS);
                 if (emprestimo.tipo_retirada === 'RETIRADA') dados.status_retirada = 'RETIRADO';
                 for (const entrega of entregas) await entrega.update({ status: 'ENTREGUE' }, { transaction });
             } else {
                 await exemplar.update({ disponivel: true }, { transaction });
                 if (destino === 'DEVOLVIDO') {
                     dados.is_devolvido = true;
-                    dados.data_devolucao = hoje();
-                    dados.data_entrega = dados.data_devolucao;
+                    dados.data_devolucao = hoje;
+                    dados.data_entrega = hoje;
                 } else {
+                    dados.data_cancelamento = hoje;
                     if (emprestimo.tipo_retirada === 'RETIRADA') dados.status_retirada = 'CANCELADO';
                     for (const entrega of entregas) await entrega.update({ status: 'CANCELADO' }, { transaction });
                 }

@@ -1,5 +1,6 @@
 import bcrypt from 'bcrypt';
 import jwt from 'jsonwebtoken';
+import { Op } from 'sequelize';
 import Usuario from '../models/Usuario.js';
 import Progresso from '../models/Progresso.js';
 import Livro from '../models/Livro.js';
@@ -105,6 +106,12 @@ export async function listarUsuarios(req, res) {
     }
 }
 
+/**
+ * Contabiliza gêneros dos livros efetivamente retirados/entregues ao usuário.
+ * Status considerados: `EM_ANDAMENTO` e `DEVOLVIDO` (além de registros legados com `status = null`
+ * já devolvidos ou com `status_retirada = 'RETIRADO'`).
+ * Solicitações `CANCELADO` e pedidos ainda em `SOLICITADO` (não entregues) não são contabilizados.
+ */
 export async function listarGeneros(req, res) {
     const authorization = req.headers.authorization;
 
@@ -139,7 +146,19 @@ export async function listarGeneros(req, res) {
 
     try {
         const emprestimos = await Emprestimo.findAll({
-            where: { user_id: dadosToken.id },
+            where: {
+                user_id: dadosToken.id,
+                [Op.or]: [
+                    { status: { [Op.in]: ['EM_ANDAMENTO', 'DEVOLVIDO'] } },
+                    {
+                        status: null,
+                        [Op.or]: [
+                            { is_devolvido: true },
+                            { status_retirada: 'RETIRADO' }
+                        ]
+                    }
+                ]
+            },
             include: [{
                 model: Livro,
                 attributes: ['genero']

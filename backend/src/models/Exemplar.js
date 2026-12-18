@@ -31,7 +31,7 @@ const Exemplar = sequelize.define('Exemplar', {
 
 Livro.hasMany(Exemplar, {
     foreignKey: 'id_livro',
-    onDelete: 'CASCADE'
+    onDelete: 'RESTRICT'
 });
 
 Exemplar.belongsTo(Livro, {
