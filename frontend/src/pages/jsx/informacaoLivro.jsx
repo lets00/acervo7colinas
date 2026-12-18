@@ -8,7 +8,8 @@ import Comentario from "../../components/jsx/comentario";
 import Header from "../../components/jsx/Header";
 import Footer from "../../components/jsx/Footer";
 import { useEmprestimo } from "../../context/EmprestimoContext";
-import { getUsuario, isAuthenticated } from "../../utils/auth";
+import { getToken, getUsuario, isAuthenticated } from "../../utils/auth";
+import { isEmprestimoAtivo } from "../../utils/solicitacao";
 import api from "../../services/apis";
 import Alert from "@mui/material/Alert";
 
@@ -44,7 +45,10 @@ function InformacaoLivro() {
     const [erroFavorito, setErroFavorito] = useState(null);
     const [favoritoCarregado, setFavoritoCarregado] = useState(false);
     const userId = getUsuario()?.id || localStorage.getItem("user_id");
+    const tipoUsuario = getUsuario()?.tipo;
     const [exemplares, setExemplares] = useState([]);
+    const [resumoVagas, setResumoVagas] = useState(null);
+    const [livroComprometido, setLivroComprometido] = useState(false);
     const [avaliacoes, setAvaliacoes] = useState([]);
     const [relacionados, setRelacionados] = useState([]);
     const descricaoRef = useRef(null);
@@ -143,6 +147,36 @@ function InformacaoLivro() {
     }, [id]);
 
     useEffect(() => {
+        let ativo = true;
+        const token = getToken();
+        if (!token || tipoUsuario !== "usuario") {
+            setResumoVagas(null);
+            setLivroComprometido(false);
+            return () => { ativo = false; };
+        }
+
+        Promise.all([
+            api.get("/usuario/emprestimos", { headers: { Authorization: `Bearer ${token}` } }),
+            api.get("/usuario/emprestimos/lista", { headers: { Authorization: `Bearer ${token}` } }),
+        ])
+            .then(([vagasRes, listaRes]) => {
+                if (!ativo) return;
+                setResumoVagas(vagasRes.data);
+                const lista = Array.isArray(listaRes.data) ? listaRes.data : [];
+                setLivroComprometido(
+                    lista.some(item => Number(item.livro_id) === Number(id) && isEmprestimoAtivo(item))
+                );
+            })
+            .catch(() => {
+                if (!ativo) return;
+                setResumoVagas(null);
+                setLivroComprometido(false);
+            });
+
+        return () => { ativo = false; };
+    }, [id, tipoUsuario]);
+
+    useEffect(() => {
         if (descricaoRef.current) {
             setDescricaoOverflow(descricaoRef.current.scrollHeight > descricaoRef.current.clientHeight);
         }
@@ -192,14 +226,24 @@ function InformacaoLivro() {
                             <Button
                                 variant="contained"
                                 className="btn-emprestimo"
+                                disabled={livroComprometido || resumoVagas?.vagas === 0}
                                 onClick={() => {
                                     adicionarLivro(livro);
                                     navigate("/solicitacao-emprestimo");
                                 }}
                             >
-                                Pedir emprestado
+                                {livroComprometido
+                                    ? "Já solicitado / em andamento"
+                                    : resumoVagas?.vagas === 0
+                                        ? "Limite atingido"
+                                        : "Pedir emprestado"}
                             </Button>
                         </div>
+                        {livroComprometido && (
+                            <Alert severity="info" sx={{ mt: 1 }}>
+                                Este livro já possui uma solicitação ou empréstimo ativo em sua conta.
+                            </Alert>
+                        )}
                         {erroFavorito && <Alert severity="error" role="alert">{erroFavorito}</Alert>}
                     </div>
 

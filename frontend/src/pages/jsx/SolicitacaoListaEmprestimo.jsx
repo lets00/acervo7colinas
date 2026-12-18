@@ -18,6 +18,7 @@ import Header from "../../components/jsx/Header";
 import Footer from "../../components/jsx/Footer";
 import { useEmprestimo } from "../../context/EmprestimoContext";
 import { getToken, getUsuario } from "../../utils/auth";
+import { formatarResumoVagas, isEmprestimoAtivo } from "../../utils/solicitacao";
 import "../css/SolicitacaoListaEmprestimo.css";
 
 const LIMITE_EMPRESTIMOS_ATIVOS = 3;
@@ -41,6 +42,7 @@ function SolicitacaoListaEmprestimo() {
     const [selecionados, setSelecionados] = useState([]);
     const [feedback, setFeedback] = useState(null);
     const [vagasRestantes, setVagasRestantes] = useState(0);
+    const [resumoVagas, setResumoVagas] = useState(null);
 
     useEffect(() => {
         let ativo = true;
@@ -58,10 +60,11 @@ function SolicitacaoListaEmprestimo() {
             try {
                 const token = getToken();
                 if (!token) throw new Error("Faça login para consultar suas vagas.");
-                const [livrosRes, exemplaresRes, quantidadeRes] = await Promise.all([
-                    fetch("http://localhost:3000/livros"),
-                    fetch("http://localhost:3000/exemplares"),
-                    fetch("http://localhost:3000/usuario/emprestimos", { headers: { Authorization: `Bearer ${token}` } }),
+                const [livrosRes, exemplaresRes, quantidadeRes, listaRes] = await Promise.all([
+                    fetch(`http://localhost:3000/livros`),
+                    fetch(`http://localhost:3000/exemplares`),
+                    fetch(`http://localhost:3000/usuario/emprestimos`, { headers: { Authorization: `Bearer ${token}` } }),
+                    fetch(`http://localhost:3000/usuario/emprestimos/lista`, { headers: { Authorization: `Bearer ${token}` } }),
                 ]);
 
                 if (!ativo) return;
@@ -75,10 +78,19 @@ function SolicitacaoListaEmprestimo() {
 
                 const livrosApi = await livrosRes.json();
                 const exemplares = await exemplaresRes.json();
+                const emprestimosUsuario = listaRes.ok ? await listaRes.json() : [];
                 if (!Array.isArray(livrosApi) || !Array.isArray(exemplares)) throw new Error("Resposta inválida");
-                const { vagas } = await quantidadeRes.json();
+                const dadosVagas = await quantidadeRes.json();
+                const { vagas, quantidade = 0, limite = LIMITE_EMPRESTIMOS_ATIVOS } = dadosVagas;
                 if (!Number.isInteger(vagas) || vagas < 0) throw new Error("Quantidade inválida");
                 setVagasRestantes(vagas);
+                setResumoVagas({ quantidade, limite, vagas });
+
+                const livrosComprometidos = new Set(
+                    (Array.isArray(emprestimosUsuario) ? emprestimosUsuario : [])
+                        .filter(isEmprestimoAtivo)
+                        .map(item => Number(item.livro_id))
+                );
 
                 const livrosAtualizados = carrinho.map(livroCarrinho => {
                     const naApi = livrosApi.find(l => Number(l.id) === Number(livroCarrinho.id));
@@ -89,6 +101,7 @@ function SolicitacaoListaEmprestimo() {
                         disponivel: exemplares.some(
                             e => Number(e.id_livro) === Number(base.id) && e.disponivel
                         ),
+                        jaComprometido: livrosComprometidos.has(Number(base.id)),
                     };
                 });
 
@@ -96,7 +109,7 @@ function SolicitacaoListaEmprestimo() {
 
                 setLivros(livrosAtualizados);
                 setSelecionados(
-                    livrosAtualizados.filter(l => l.disponivel && (
+                    livrosAtualizados.filter(l => l.disponivel && !l.jaComprometido && (
                         !Array.isArray(selecaoAnterior?.livroIds) || selecaoAnterior.livroIds.map(Number).includes(Number(l.id))
                     )).map(l => l.id).slice(0, vagas)
                 );
@@ -162,10 +175,13 @@ function SolicitacaoListaEmprestimo() {
                         Confira os livros que você deseja pegar emprestados.
                     </Typography>
 
-                    {!carregando && vagasRestantes < livros.length && (
-                        <Typography sx={{ fontSize: 13, color: "#888", mt: "4px" }}>
-                            Você pode solicitar até {vagasRestantes} livro(s), considerando seus empréstimos em andamento.
-                        </Typography>
+                    {!carregando && resumoVagas && (
+                        <Alert
+                            severity={resumoVagas.vagas === 0 ? "warning" : "info"}
+                            sx={{ mt: 1.5, mb: 1 }}
+                        >
+                            {formatarResumoVagas(resumoVagas.quantidade, resumoVagas.limite)}
+                        </Alert>
                     )}
 
                     {carregando ? (
@@ -178,12 +194,13 @@ function SolicitacaoListaEmprestimo() {
                         <Stack spacing={0} divider={<Divider orientation="horizontal" flexItem sx={{ borderColor: "#e5e5e5" }} />} className="sol-lista">
                             {livros.map(livro => {
                                 const marcado = selecionados.includes(livro.id);
-                                const bloqueadoPorLimite = livro.disponivel && !marcado && selecionados.length >= vagasRestantes;
+                                const bloqueadoPorLimite = livro.disponivel && !livro.jaComprometido && !marcado && selecionados.length >= vagasRestantes;
+                                const desabilitado = !livro.disponivel || livro.jaComprometido || bloqueadoPorLimite;
 
                                 const checkbox = (
                                     <Checkbox
                                         checked={marcado}
-                                        disabled={!livro.disponivel || bloqueadoPorLimite}
+                                        disabled={desabilitado}
                                         onChange={() => toggleLivro(livro.id)}
                                         sx={{
                                             color: "#37228B",
@@ -202,7 +219,11 @@ function SolicitacaoListaEmprestimo() {
                                         spacing={{ xs: 1.5, md: 2 }}
                                         className="sol-item"
                                     >
-                                        {bloqueadoPorLimite ? (
+                                        {livro.jaComprometido ? (
+                                            <Tooltip title="Este livro já possui uma solicitação ativa em sua conta.">
+                                                <span>{checkbox}</span>
+                                            </Tooltip>
+                                        ) : bloqueadoPorLimite ? (
                                             <Tooltip title={`Limite de ${LIMITE_EMPRESTIMOS_ATIVOS} empréstimos simultâneos atingido. Desmarque outro livro para trocar.`}>
                                                 <span>{checkbox}</span>
                                             </Tooltip>
@@ -224,8 +245,12 @@ function SolicitacaoListaEmprestimo() {
                                                 Gêneros: <span className="sol-genero-link">{livro.genero}</span>
                                             </Typography>
 
-                                            <span className={`sol-etiqueta ${livro.disponivel ? "disponivel" : "indisponivel"}`}>
-                                                {livro.disponivel ? "DISPONÍVEL" : "INDISPONÍVEL"}
+                                            <span className={`sol-etiqueta ${livro.disponivel && !livro.jaComprometido ? "disponivel" : "indisponivel"}`}>
+                                                {livro.jaComprometido
+                                                    ? "JÁ COMPROMETIDO"
+                                                    : livro.disponivel
+                                                        ? "DISPONÍVEL"
+                                                        : "INDISPONÍVEL"}
                                             </span>
                                         </Box>
                                     </Stack>
