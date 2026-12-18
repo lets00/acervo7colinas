@@ -1,8 +1,22 @@
 import dotenv from 'dotenv';
 dotenv.config();
 import app from './src/app.js';
+import { executarMigracaoEmprestimos } from './src/config/migrarEmprestimos.js';
 
 const PORT = 3000;
+
+try {
+    const { pendentesReconciliacao, divergenciasExemplar } = await executarMigracaoEmprestimos();
+    if (pendentesReconciliacao.length) {
+        console.warn(`Atenção: ${pendentesReconciliacao.length} empréstimo(s) legado(s) precisam de reconciliação.`);
+    }
+    if (divergenciasExemplar.length) {
+        console.warn(`Atenção: ${divergenciasExemplar.length} exemplar(es) disponíveis possuem empréstimo ativo.`);
+    }
+} catch (error) {
+    console.error('Não foi possível iniciar o servidor: falha na migração de empréstimos.', error.message);
+    process.exit(1);
+}
 
 app.listen(PORT, () => {
     console.log(`Servidor rodando na porta ${PORT}`);

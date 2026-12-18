@@ -1,5 +1,5 @@
 import PageContent from "../../components/jsx/PageContent";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import axios from "axios";
 import {
@@ -12,7 +12,7 @@ import Header from "../../components/jsx/Header";
 import Footer from "../../components/jsx/Footer";
 import { useEmprestimo } from "../../context/EmprestimoContext";
 import { getToken, getUsuario, saveUsuario } from "../../utils/auth";
-import { capaLivro, enderecoCompleto, enderecoDoUsuario, formatarEndereco, REGRAS_EMPRESTIMO } from "../../utils/solicitacao";
+import { capaLivro, enderecoCompleto, enderecoDoUsuario, formatarEndereco, formatarResumoVagas, REGRAS_EMPRESTIMO } from "../../utils/solicitacao";
 import enderecoIcone from "../../assets/solicitacao/address.png";
 import "../css/DetalhesSolicitacaoEmprestimo.css";
 
@@ -45,11 +45,22 @@ export default function DetalhesSolicitacaoEmprestimo() {
     const [aceite, setAceite] = useState(false);
     const [enviando, setEnviando] = useState(false);
     const [feedback, setFeedback] = useState(null);
+    const [resumoVagas, setResumoVagas] = useState(null);
     const envioEmCurso = useRef(false);
     const hoje = new Date().toLocaleDateString("pt-BR");
     const voltar = () => navigate("/solicitacao-emprestimo", { state: { livroIds: ids } });
     const temEndereco = enderecoCompleto(endereco);
     const regras = REGRAS_EMPRESTIMO;
+
+    useEffect(() => {
+        let ativo = true;
+        const token = getToken();
+        if (!token) return () => { ativo = false; };
+        axios.get(`${API}/usuario/emprestimos`, { headers: { Authorization: `Bearer ${token}` } })
+            .then(({ data }) => { if (ativo) setResumoVagas(data); })
+            .catch(() => { if (ativo) setResumoVagas(null); });
+        return () => { ativo = false; };
+    }, []);
 
     function abrirEndereco() {
         setRascunho({ ...endereco });
@@ -109,20 +120,14 @@ export default function DetalhesSolicitacaoEmprestimo() {
                 setFeedback({ severity: "error", message: "A disponibilidade mudou. Volte à lista e revise os livros selecionados." });
                 return;
             }
-            // A API atual registra um livro por chamada, sem transação em lote.
-            const confirmados = [];
-            for (const livro of livros) {
-                try {
-                    await axios.post(`${API}/usuario/emprestimos`, { token, livro_id: Number(livro.id) });
-                    confirmados.push(Number(livro.id));
-                    setLivros(anteriores => anteriores.filter(item => Number(item.id) !== Number(livro.id)));
-                } catch (error) {
-                    const motivo = error.response?.data?.mensagem ?? "Não foi possível confirmar o registro. Confira com a biblioteca antes de tentar novamente.";
-                    setFeedback({ severity: "error", message: `${confirmados.length} de ${livros.length} livro(s) registrado(s). Envio interrompido em “${livro.titulo}”. ${motivo}` });
-                    return;
-                }
-            }
-            navigate("/meus-emprestimos", { replace: true, state: { mensagem: `${confirmados.length} livro(s) registrado(s) com sucesso.` } });
+            await axios.post(`${API}/usuario/emprestimos`, {
+                livros_ids: livros.map(livro => Number(livro.id)),
+                tipo_retirada: entrega === "delivery" ? "ENTREGA" : "RETIRADA",
+                ...(entrega === "delivery" ? { endereco_entrega: formatarEndereco(endereco) } : {}),
+            }, { headers: { Authorization: `Bearer ${token}` } });
+            const confirmados = new Set(livros.map(livro => Number(livro.id)));
+            setLivros(anteriores => anteriores.filter(item => !confirmados.has(Number(item.id))));
+            navigate("/meus-emprestimos", { replace: true, state: { mensagem: `${confirmados.size} livro(s) registrado(s) com sucesso.` } });
         } catch (error) {
             setFeedback({ severity: "error", message: error.response?.data?.mensagem
                 ?? "Não foi possível confirmar a solicitação. Tente novamente." });
@@ -138,6 +143,11 @@ export default function DetalhesSolicitacaoEmprestimo() {
             <PageContent responsive className="detalhes-main" sx={{ pt: { xs: 4, md: 7 }, pb: { xs: 6, md: 12 } }}>
                 <Typography component="h1" className="detalhes-titulo">Detalhes da solicitação</Typography>
                 <Typography className="detalhes-subtitulo">Revise as informações do seu empréstimo antes de confirmar.</Typography>
+                {resumoVagas && (
+                    <Alert severity={resumoVagas.vagas === 0 ? "warning" : "info"} sx={{ mt: 2 }}>
+                        {formatarResumoVagas(resumoVagas.quantidade, resumoVagas.limite)}
+                    </Alert>
+                )}
                 {!livros.length ? (
                     <Stack spacing={3} className="detalhes-vazio">
                         <Typography>Nenhum livro selecionado para revisão.</Typography>
@@ -168,7 +178,7 @@ export default function DetalhesSolicitacaoEmprestimo() {
                                 {[
                                     ["Data da solicitação", hoje, "hoje"],
                                     ["Previsão de entrega", "A definir", "aguardando definição da biblioteca"],
-                                    ["Previsão de devolução", "A definir", regras.prazoDevolucaoDias ? `prazo de ${regras.prazoDevolucaoDias} dias` : "prazo ainda não definido"],
+                                    ["Previsão de devolução", regras.prazoDevolucaoDias ? `${regras.prazoDevolucaoDias} dias` : "A definir", regras.prazoDevolucaoDias ? "contados a partir da entrega/retirada" : "prazo ainda não definido"],
                                     ["Multa por dia de atraso", regras.multaDiariaPorLivro == null ? "A definir" : regras.multaDiariaPorLivro.toLocaleString("pt-BR", { style: "currency", currency: "BRL" }), "por livro"],
                                 ].map(([label, valor, descricao]) => (
                                     <Box key={label} className="detalhes-card">
@@ -181,7 +191,7 @@ export default function DetalhesSolicitacaoEmprestimo() {
                         </Box>
                         <Box component="section" aria-labelledby="forma-entrega">
                             <Typography component="h2" id="forma-entrega" className="detalhes-secao-titulo">Forma de entrega</Typography>
-                            <Alert severity="info" sx={{ mb: 2 }}>O envio registra os livros solicitados. Combine a entrega ou retirada com a biblioteca; a preferência e o endereço abaixo ficam apenas neste navegador.</Alert>
+                            <Alert severity="info" sx={{ mb: 2 }}>A forma de recebimento e o endereço de entrega serão enviados junto com a solicitação.</Alert>
                             <RadioGroup aria-labelledby="forma-entrega" name="forma-entrega" value={entrega}
                                 onChange={event => setEntrega(event.target.value)} className="detalhes-entregas">
                                 {[
@@ -224,7 +234,7 @@ export default function DetalhesSolicitacaoEmprestimo() {
                         <Box component="section" aria-labelledby="regras-emprestimo">
                             <Typography component="h2" id="regras-emprestimo" className="detalhes-secao-titulo">Regras do empréstimo</Typography>
                             <Box className="detalhes-regras">
-                                <Typography>Os prazos de entrega e devolução e os valores de multa ainda serão definidos pela biblioteca.</Typography>
+                                <Typography>O prazo de entrega e os valores de multa ainda serão definidos pela biblioteca.</Typography>
                                 <Box component="ul">
                                     <li>Conserve o livro: não risque, não dobre as páginas e evite molhar.</li>
                                     <li>Em caso de perda ou dano, entre em contato com a biblioteca.</li>

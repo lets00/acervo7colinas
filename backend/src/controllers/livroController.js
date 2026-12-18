@@ -1,7 +1,9 @@
 import { livroSchema, atualizarLivroSchema } from '../validators/livroValidator.js';
 import { Op } from 'sequelize';
+import sequelize from '../config/database.js';
 import Livro from '../models/Livro.js';
 import Exemplar from '../models/Exemplar.js';
+import Emprestimo from '../models/Emprestimo.js';
 
 export async function buscarLivroPorId(req, res) {
     const { id } = req.params;
@@ -66,21 +68,62 @@ export async function deletarLivro(req, res) {
     const { id } = req.params;
 
     try {
-        const livro = await Livro.findByPk(id);
+        await sequelize.transaction(async (transaction) => {
+            const livro = await Livro.findByPk(id, {
+                transaction,
+                lock: transaction.LOCK.UPDATE
+            });
 
-        if (!livro) {
-            return res.status(404).json({ mensagem: "Livro não encontrado!" });
-        }
+            if (!livro) {
+                throw Object.assign(new Error('Livro não encontrado!'), { status: 404 });
+            }
 
-        await livro.destroy();
+            const exemplares = await Exemplar.findAll({
+                where: { id_livro: id },
+                transaction,
+                lock: transaction.LOCK.UPDATE
+            });
+            const exemplarIds = exemplares.map(e => e.id);
+
+            const emprestimoAtivo = await Emprestimo.findOne({
+                where: {
+                    livro_id: id,
+                    [Op.or]: [
+                        { status: { [Op.in]: ['SOLICITADO', 'EM_ANDAMENTO'] } },
+                        { status: null, is_devolvido: false, [Op.or]: [{ status_retirada: null }, { status_retirada: { [Op.ne]: 'CANCELADO' } }] }
+                    ]
+                },
+                transaction
+            });
+
+            if (emprestimoAtivo) {
+                throw Object.assign(new Error('Não é possível excluir livro com empréstimos ativos.'), { status: 409 });
+            }
+
+            const historicoLivro = await Emprestimo.findOne({
+                where: exemplarIds.length > 0
+                    ? { [Op.or]: [{ livro_id: id }, { exemplar_id: { [Op.in]: exemplarIds } }] }
+                    : { livro_id: id },
+                transaction
+            });
+
+            if (historicoLivro) {
+                throw Object.assign(new Error('Não é possível excluir livro que possui histórico de empréstimos.'), { status: 409 });
+            }
+
+            if (exemplarIds.length > 0) {
+                await Exemplar.destroy({ where: { id_livro: id }, transaction });
+            }
+            await livro.destroy({ transaction });
+        });
 
         return res.json({
             mensagem: 'Livro deletado com sucesso!'
         });
     } catch (error) {
-        return res.status(500).json({
-            mensagem: 'Erro ao deletar livro!',
-            erro: error.message
+        return res.status(error.status || 500).json({
+            mensagem: error.status ? error.message : 'Erro ao deletar livro!',
+            ...(error.status ? {} : { erro: error.message })
         });
     }
 }

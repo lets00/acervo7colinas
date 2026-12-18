@@ -41,6 +41,11 @@ node src/config/seed.js
 node server.js
 ```
 
+A migração de empréstimos é executada automaticamente antes de o servidor iniciar.
+Em bancos existentes, faça uma cópia de segurança antes da primeira execução e
+verifique os avisos de reconciliação exibidos no terminal. Se a migração falhar,
+o servidor não será iniciado até que o problema seja resolvido.
+
 O servidor ficará disponível em:
 
 ```bash

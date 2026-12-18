@@ -1,9 +1,28 @@
-// Preencher somente depois da definição das regras pela biblioteca.
+// Prazo padrão de 14 dias corridos (contados na confirmação de retirada/entrega); entrega e multa aguardam definição.
 export const REGRAS_EMPRESTIMO = {
     prazoEntregaDiasUteis: null,
-    prazoDevolucaoDias: null,
+    prazoDevolucaoDias: 14,
     multaDiariaPorLivro: null,
 };
+
+export function isEmprestimoAtivo(emprestimo) {
+    if (!emprestimo) return false;
+    if (["SOLICITADO", "EM_ANDAMENTO"].includes(emprestimo.status)) return true;
+    return emprestimo.status == null
+        && emprestimo.is_devolvido === false
+        && emprestimo.status_retirada !== "CANCELADO";
+}
+
+export function formatarResumoVagas(ativos, limite = 3) {
+    const comprometidos = Math.max(0, Number(ativos) || 0);
+    const totalLimite = Math.max(1, Number(limite) || 3);
+    const vagas = Math.max(0, totalLimite - comprometidos);
+    const base = `Você possui ${comprometidos} de ${totalLimite} livros comprometidos.`;
+    if (vagas === 0) {
+        return `${base} Você atingiu o limite de empréstimos.`;
+    }
+    return `${base} Você ainda pode solicitar ${vagas} ${vagas === 1 ? "livro" : "livros"}.`;
+}
 
 export function enderecoDoUsuario(usuario) {
     const base = usuario?.enderecoEntrega ?? (typeof usuario?.endereco === "object" ? usuario.endereco : usuario) ?? {};

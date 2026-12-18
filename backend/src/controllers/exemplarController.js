@@ -1,4 +1,7 @@
 import Exemplar from '../models/Exemplar.js';
+import Emprestimo from '../models/Emprestimo.js';
+import sequelize from '../config/database.js';
+import { Op } from 'sequelize';
 import { exemplarSchema, atualizarExemplarSchema } from '../validators/exemplarValidator.js';
 
 export async function criarExemplar(req, res) {
@@ -45,14 +48,6 @@ export async function atualizarExemplar(req, res) {
     const { id } = req.params;
 
     try {
-        const exemplar = await Exemplar.findByPk(id);
-
-        if (!exemplar) {
-            return res.status(404).json({
-                mensagem: 'Exemplar não encontrado!'
-            });
-        }
-
         const resultado = atualizarExemplarSchema.safeParse(req.body);
 
         if (!resultado.success) {
@@ -62,7 +57,19 @@ export async function atualizarExemplar(req, res) {
             });
         }
 
-        await exemplar.update(resultado.data);
+        const exemplar = await sequelize.transaction(async transaction => {
+            const item = await Exemplar.findByPk(id, { transaction, lock: transaction.LOCK.UPDATE });
+            if (!item) throw Object.assign(new Error('Exemplar não encontrado!'), { status: 404 });
+            const reserva = await Emprestimo.findOne({ where: { exemplar_id: item.id, [Op.or]: [
+                { status: { [Op.in]: ['SOLICITADO', 'EM_ANDAMENTO'] } },
+                { status: null, is_devolvido: false }
+            ] }, transaction });
+            if (reserva && (resultado.data.disponivel === true || resultado.data.id_livro !== undefined)) {
+                throw Object.assign(new Error('Exemplar comprometido não pode ser disponibilizado ou transferido.'), { status: 409 });
+            }
+            await item.update(resultado.data, { transaction });
+            return item;
+        });
 
         return res.json({
             mensagem: 'Exemplar atualizado com sucesso!',
@@ -70,7 +77,7 @@ export async function atualizarExemplar(req, res) {
         });
 
     } catch (error) {
-        return res.status(500).json({
+        return res.status(error.status || 500).json({
             mensagem: 'Erro ao atualizar exemplar!',
             erro: error.message
         });
@@ -81,22 +88,20 @@ export async function deletarExemplar(req, res) {
     const { id } = req.params;
 
     try {
-        const exemplar = await Exemplar.findByPk(id);
-
-        if (!exemplar) {
-            return res.status(404).json({
-                mensagem: 'Exemplar não encontrado!'
-            });
-        }
-
-        await exemplar.destroy();
+        await sequelize.transaction(async transaction => {
+            const exemplar = await Exemplar.findByPk(id, { transaction, lock: transaction.LOCK.UPDATE });
+            if (!exemplar) throw Object.assign(new Error('Exemplar não encontrado!'), { status: 404 });
+            const emprestimo = await Emprestimo.findOne({ where: { exemplar_id: exemplar.id }, transaction });
+            if (emprestimo) throw Object.assign(new Error('Exemplar vinculado a empréstimo não pode ser excluído.'), { status: 409 });
+            await exemplar.destroy({ transaction });
+        });
 
         return res.json({
             mensagem: 'Exemplar deletado com sucesso!'
         });
 
     } catch (error) {
-        return res.status(500).json({
+        return res.status(error.status || 500).json({
             mensagem: 'Erro ao deletar exemplar!',
             erro: error.message
         });

@@ -392,7 +392,7 @@ async function seedDatabase() {
                 for (let i = 1; i <= livro.quantidadeExemplares; i++) {
                     await Exemplar.create({
                         id_livro: livro.id,
-                        disponivel: i % 2 !== 0,
+                        disponivel: true,
                         data_aquisicao: new Date(),
                         secao: livro.genero
                     });
@@ -452,32 +452,7 @@ async function seedDatabase() {
             console.log("Seed de progresso concluído: 3 progressos associados ao usuário.")
         }
 
-        // Seed de empréstimos
-        const usuarioEmprestimos = await Usuario.findOne({
-            where: { email: "usuario@acervo7colinas.com.br" }
-        });
-
-        if (usuarioEmprestimos) {
-            const livrosEmprestados = await Livro.findAll({
-                limit: 2,
-                order: [["id", "ASC"]]
-            });
-
-            for (const livro of livrosEmprestados) {
-                await Emprestimo.findOrCreate({
-                    where: {
-                        user_id: usuarioEmprestimos.id,
-                        livro_id: livro.id
-                    },
-                    defaults: {
-                        data_emprestimo: new Date().toISOString().split("T")[0],
-                        data_entrega: null,
-                        is_devolvido: false
-                    }
-                });
-            }
-            console.log("Seed de empréstimos concluído: 2 empréstimos associados ao usuário.");
-        }
+        // Empréstimos devem ser criados pelo fluxo de reserva de exemplares.
 
         console.log('Tabelas sincronizadas e banco populado com sucesso!');
     } catch (error) {
